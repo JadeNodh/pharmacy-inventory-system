@@ -2,63 +2,44 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use App\Models\Medicine;
 use App\Models\Inventory;
-use Carbon\Carbon;
+use App\Models\Medicine;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class ReportController extends Controller
 {
-    // 1. Medicine List Report
-    public function medicineReport()
+    public function medicines(): View
     {
-        $medicines = Medicine::all();
-        return view('reports.medicine', compact('medicines'));
+        return view('reports.medicines', ['medicines' => Medicine::orderBy('medicine_name')->orderBy('expiry_date')->get()]);
     }
 
-    // 2. Expiry Medicines Report (expired + next 30 days)
-    public function expiryReport()
+    public function expiry(): View
     {
-        $today = now();
-        $threshold = now()->addDays(30); // 30-day rule
-
-        $medicines = Medicine::where('expiry_date', '<=', $threshold)->get();
-
-        return view('reports.expiry', compact('medicines'));
+        return view('reports.expiry', ['medicines' => Medicine::expiring()->orderBy('expiry_date')->get()]);
     }
 
-    // 3. Low Stock Report
-    public function lowStockReport()
+    public function lowStock(): View
     {
-        // Medicines (we assume reorder level = 10 for medicines)
-        $lowMedicines = Medicine::where('quantity', '<', 10)->get();
-
-        // Inventory (uses reorder_level field)
-        $lowInventories = Inventory::whereColumn('stock_quantity', '<', 'reorder_level')->get();
-
-        return view('reports.low_stock', compact('lowMedicines', 'lowInventories'));
+        return view('reports.low_stock', [
+            'medicines' => Medicine::lowStock()->orderBy('quantity')->get(),
+            'inventories' => Inventory::lowStock()->orderBy('item_name')->get(),
+        ]);
     }
 
-    // 4. Inventory Stock Report
-    public function inventoryReport()
+    public function inventory(): View
     {
-        $inventories = Inventory::all();
-        return view('reports.inventory', compact('inventories'));
+        return view('reports.inventory', ['inventories' => Inventory::orderBy('item_name')->get()]);
     }
 
-    // 5. Search Report
-    public function searchReport(Request $request)
+    public function search(Request $request): View
     {
-        $query = $request->input('search');
+        $text = $request->string('search')->trim()->toString();
 
-        $medicines = Medicine::where('medicine_name', 'LIKE', "%{$query}%")
-            ->orWhere('batch_number', 'LIKE', "%{$query}%")
-            ->get();
-
-        $inventories = Inventory::where('item_name', 'LIKE', "%{$query}%")
-            ->orWhere('item_code', 'LIKE', "%{$query}%")
-            ->get();
-
-        return view('reports.search', compact('medicines', 'inventories', 'query'));
+        return view('reports.search', [
+            'text' => $text,
+            'medicines' => $text === '' ? collect() : Medicine::search($text)->orderBy('medicine_name')->get(),
+            'inventories' => $text === '' ? collect() : Inventory::search($text)->orderBy('item_name')->get(),
+        ]);
     }
 }

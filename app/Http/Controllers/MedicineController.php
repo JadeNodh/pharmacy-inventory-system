@@ -2,72 +2,65 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\Medicine;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 
 class MedicineController extends Controller
 {
-    // Display list
-    public function index()
+    public function index(): View
     {
-        $medicines = Medicine::all();
+        $medicines = Medicine::orderBy('medicine_name')->orderBy('expiry_date')->paginate(25);
+
         return view('medicines.index', compact('medicines'));
     }
 
-    // Show create form
-    public function create()
+    public function create(): View
     {
-        return view('medicines.create');
+        return view('medicines.form', ['medicine' => new Medicine]);
     }
 
-    // Store new medicine
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
-        $validatedData = $request->validate([
-            'medicine_name' => 'required',
-            'category' => 'required',
-            'batch_number' => 'required',
-            'expiry_date' => 'required|date',
-            'quantity' => 'required|integer',
-            'unit_price' => 'required|numeric',
-        ]);
+        Medicine::create($this->validated($request));
 
-        Medicine::create($request->all());
-
-        return redirect()->route('medicines.index')->with('success', 'Medicine added successfully');
+        return redirect()->route('medicines.index')->with('success', 'Medicine added.');
     }
 
-    // Show edit form
-    public function edit($id)
+    public function edit(Medicine $medicine): View
     {
-        $medicine = Medicine::findOrFail($id);
-        return view('medicines.edit', compact('medicine'));
+        return view('medicines.form', compact('medicine'));
     }
 
-    // Update medicine
-    public function update(Request $request, $id)
+    public function update(Request $request, Medicine $medicine): RedirectResponse
     {
-        $request->validate([
-            'medicine_name' => 'required',
-            'category' => 'required',
-            'batch_number' => 'required',
-            'expiry_date' => 'required|date',
-            'quantity' => 'required|integer',
-            'unit_price' => 'required|numeric',
-        ]);
+        $medicine->update($this->validated($request, $medicine));
 
-        $medicine = Medicine::findOrFail($id);
-        $medicine->update($request->all());
-
-        return redirect()->route('medicines.index')->with('success', 'Medicine updated successfully');
+        return redirect()->route('medicines.index')->with('success', 'Medicine updated.');
     }
 
-    // Delete medicine
-    public function destroy($id)
+    public function destroy(Medicine $medicine): RedirectResponse
     {
-        $medicine = Medicine::findOrFail($id);
         $medicine->delete();
 
-        return redirect()->route('medicines.index')->with('success', 'Medicine deleted successfully');
+        return redirect()->route('medicines.index')->with('success', 'Medicine deleted.');
+    }
+
+    private function validated(Request $request, ?Medicine $medicine = null): array
+    {
+        return $request->validate([
+            'medicine_name' => ['required', 'string', 'max:255'],
+            'category' => ['required', 'string', 'max:255'],
+            // Two makers can use the same batch number, but not for one medicine
+            'batch_number' => ['required', 'string', 'max:255', Rule::unique('medicines')
+                ->where('medicine_name', $request->input('medicine_name'))->ignore($medicine)],
+            'expiry_date' => ['required', 'date_format:Y-m-d'],
+            'quantity' => ['required', 'integer', 'min:0', 'max:1000000'],
+            'unit_price' => ['required', 'decimal:0,2', 'min:0', 'max:99999999.99'],
+        ], [
+            'batch_number.unique' => 'This medicine already has that batch number.',
+        ]);
     }
 }

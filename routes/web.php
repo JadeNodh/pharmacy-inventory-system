@@ -1,19 +1,28 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\ReportController;
-use App\Http\Controllers\MedicineController;
 use App\Http\Controllers\InventoryController;
+use App\Http\Controllers\LoginController;
+use App\Http\Controllers\MedicineController;
+use App\Http\Controllers\ReportController;
+use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return redirect()->route('medicines.index');
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [LoginController::class, 'show'])->name('login');
+    Route::post('/login', [LoginController::class, 'store']);
 });
 
-Route::resource('medicines', MedicineController::class);
-Route::resource('inventories', InventoryController::class);
+Route::middleware('auth')->group(function () {
+    Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 
-Route::get('/reports/medicines', [ReportController::class, 'medicineReport'])->name('reports.medicines');
-Route::get('/reports/expiry', [ReportController::class, 'expiryReport'])->name('reports.expiry');
-Route::get('/reports/low-stock', [ReportController::class, 'lowStockReport'])->name('reports.lowstock');
-Route::get('/reports/inventory', [ReportController::class, 'inventoryReport'])->name('reports.inventory');
-Route::get('/reports/search', [ReportController::class, 'searchReport'])->name('reports.search');
+    Route::redirect('/', '/medicines');
+    Route::resource('medicines', MedicineController::class)->except('show');
+    Route::resource('inventories', InventoryController::class)->except('show');
+
+    Route::controller(ReportController::class)->prefix('reports')->name('reports.')->group(function () {
+        Route::get('/medicines', 'medicines')->name('medicines');
+        Route::get('/expiry', 'expiry')->name('expiry');
+        Route::get('/low-stock', 'lowStock')->name('lowstock');
+        Route::get('/inventory', 'inventory')->name('inventory');
+        Route::get('/search', 'search')->name('search');
+    });
+});
