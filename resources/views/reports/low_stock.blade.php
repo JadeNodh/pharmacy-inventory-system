@@ -1,39 +1,10 @@
-@extends('layouts.app')
+@extends('layouts.report')
+@section('title', 'Low Stock Report')
 
-@section('content')
-<h2>Low Stock Report</h2>
+@section('report')
+    <h2 class="h4">Medicines with fewer than {{ App\Models\Medicine::LOW_STOCK_BELOW }} left</h2>
+    @include('reports.medicine_rows', ['empty' => 'No medicines are low.'])
 
-@include('reports.navbar')
-
-<h4>Medicines</h4>
-<table class="table table-bordered">
-    <tr>
-        <th>Name</th>
-        <th>Quantity</th>
-    </tr>
-
-    @foreach($lowMedicines as $m)
-    <tr class="table-warning">
-        <td>{{ $m->medicine_name }}</td>
-        <td>{{ $m->quantity }}</td>
-    </tr>
-    @endforeach
-</table>
-
-<h4>Inventory</h4>
-<table class="table table-bordered">
-    <tr>
-        <th>Name</th>
-        <th>Stock</th>
-        <th>Reorder Level</th>
-    </tr>
-
-    @foreach($lowInventories as $i)
-    <tr class="table-warning">
-        <td>{{ $i->item_name }}</td>
-        <td>{{ $i->stock_quantity }}</td>
-        <td>{{ $i->reorder_level }}</td>
-    </tr>
-    @endforeach
-</table>
+    <h2 class="h4 mt-4">Items at or below their reorder level</h2>
+    @include('reports.inventory_rows', ['empty' => 'No items are low.'])
 @endsection
